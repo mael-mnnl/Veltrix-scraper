@@ -1,0 +1,142 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  PROMOTER
+}
+
+enum RateType {
+  CPM
+  PER_VIDEO
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum VideoStatus {
+  PENDING
+  ACTIVE
+  REJECTED
+  ERROR
+}
+
+enum PaymentStatus {
+  PENDING
+  APPROVED
+  PAID
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  password     String
+  displayName  String
+  role         Role     @default(PROMOTER)
+  paymentInfo  String?  // PayPal email, IBAN, etc.
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  videos             Video[]
+  payments           Payment[]
+  campaignMemberships CampaignMember[]
+
+  @@map("users")
+}
+
+model Campaign {
+  id         String         @id @default(cuid())
+  name       String
+  artistName String
+  trackName  String
+  trackUrl   String?        // Spotify/Apple Music link
+  coverUrl   String?        // Album art URL
+  status     CampaignStatus @default(DRAFT)
+  budget     Float?         // Optional total budget cap
+  startDate  DateTime?
+  endDate    DateTime?
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  members  CampaignMember[]
+  videos   Video[]
+  payments Payment[]
+
+  @@map("campaigns")
+}
+
+model CampaignMember {
+  id         String   @id @default(cuid())
+  campaignId String
+  userId     String
+  rateType   RateType @default(CPM)
+  rateAmount Float    // For CPM: amount per 1000 views. For PER_VIDEO: flat amount per video.
+  createdAt  DateTime @default(now())
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, userId])
+  @@map("campaign_members")
+}
+
+model Video {
+  id             String      @id @default(cuid())
+  tiktokUrl      String
+  tiktokVideoId  String?     @unique
+  userId         String
+  campaignId     String
+  views          Int         @default(0)
+  likes          Int         @default(0)
+  shares         Int         @default(0)
+  comments       Int         @default(0)
+  publishedAt    DateTime?
+  status         VideoStatus @default(PENDING)
+  lastScrapedAt  DateTime?
+  scrapeError    String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([campaignId])
+  @@index([userId])
+  @@index([status])
+  @@map("videos")
+}
+
+model Payment {
+  id           String        @id @default(cuid())
+  userId       String
+  campaignId   String
+  amount       Float
+  status       PaymentStatus @default(PENDING)
+  periodStart  DateTime
+  periodEnd    DateTime
+  videoCount   Int           @default(0)
+  totalViews   Int           @default(0)
+  notes        String?
+  calculatedAt DateTime      @default(now())
+  paidAt       DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([campaignId])
+  @@index([status])
+  @@map("payments")
+}

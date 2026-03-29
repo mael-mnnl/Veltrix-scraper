@@ -1,0 +1,2 @@
+// This file redirects Prisma to the schema location.
+// The actual schema is at src/prisma/schema.prisma
